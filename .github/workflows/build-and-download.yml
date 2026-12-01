@@ -9,8 +9,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build-and-package:
@@ -21,14 +19,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 22
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps --no-audit --no-fund
+          fi
 
       - name: Type-check TypeScript
         run: npm run lint
@@ -36,20 +38,10 @@ jobs:
       - name: Build production web app
         run: npm run build
 
-      - name: Create downloadable ZIP archive
-        run: |
-          cd dist
-          zip -r ../aqua-drop-prototype-dist.zip .
-
-      - name: Upload AQUA DROP Build Artifact (Download from Actions)
+      - name: Upload AQUA DROP Build Artifact (Downloadable ZIP)
         uses: actions/upload-artifact@v4
         with:
-          name: aqua-drop-prototype-build
-          path: aqua-drop-prototype-dist.zip
+          name: aqua-drop-prototype
+          path: dist/
+          if-no-files-found: error
           retention-days: 30
-
-      - name: Upload GitHub Pages artifact
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./dist
