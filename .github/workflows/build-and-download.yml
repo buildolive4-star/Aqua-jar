@@ -1,0 +1,55 @@
+name: Build & Download AQUA DROP Prototype
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-package:
+    name: Build Production Bundle & Downloadable ZIP
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check TypeScript
+        run: npm run lint
+
+      - name: Build production web app
+        run: npm run build
+
+      - name: Create downloadable ZIP archive
+        run: |
+          cd dist
+          zip -r ../aqua-drop-prototype-dist.zip .
+
+      - name: Upload AQUA DROP Build Artifact (Download from Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: aqua-drop-prototype-build
+          path: aqua-drop-prototype-dist.zip
+          retention-days: 30
+
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist

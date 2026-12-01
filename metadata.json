@@ -1,0 +1,6 @@
+{
+  "name": "AQUA DROP",
+  "description": "Pure Water, Delivered Fast — Quick-commerce water jar delivery user panel with 20 connected screens.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
