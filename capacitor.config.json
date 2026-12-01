@@ -1,0 +1,12 @@
+{
+  "appId": "com.aquadrop.delivery",
+  "appName": "AQUA DROP",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#FFFFFF",
+    "allowMixedContent": true
+  }
+}

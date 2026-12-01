@@ -1,4 +1,4 @@
-name: Build & Download AQUA DROP Prototype
+name: Build & Download AQUA DROP Android APK
 
 on:
   push:
@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build-and-package:
-    name: Build Production Bundle & Downloadable ZIP
+  build-android-apk:
+    name: Build Installable Android APK (AQUA-DROP.apk)
     runs-on: ubuntu-latest
 
     steps:
@@ -24,7 +24,13 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
+      - name: Setup Java 21 (for Android Gradle build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install project dependencies
         run: |
           if [ -f package-lock.json ]; then
             npm ci --legacy-peer-deps
@@ -35,13 +41,59 @@ jobs:
       - name: Type-check TypeScript
         run: npm run lint
 
-      - name: Build production web app
+      - name: Build production web assets
         run: npm run build
 
-      - name: Upload AQUA DROP Build Artifact (Downloadable ZIP)
+      - name: Install Capacitor Android wrapper
+        run: |
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund \
+            @capacitor/core@7 \
+            @capacitor/cli@7 \
+            @capacitor/android@7
+
+      - name: Generate & sync Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Configure Android SDK & accept licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "sdk.dir=${SDK_DIR}" > android/local.properties
+          if [ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Build Android APK (assembleDebug)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare AQUA-DROP.apk
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ./AQUA-DROP.apk
+          ls -lh ./AQUA-DROP.apk
+
+      - name: Upload AQUA-DROP.apk Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: aqua-drop-prototype
-          path: dist/
+          name: AQUA-DROP-APK
+          path: AQUA-DROP.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish direct 1-tap APK download on GitHub Releases
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest-apk --yes || true
+          git push origin :refs/tags/latest-apk || true
+          gh release create latest-apk ./AQUA-DROP.apk \
+            --title "AQUA DROP — Android APK" \
+            --notes "Tap AQUA-DROP.apk below to download and install the AQUA DROP Water Jar Delivery prototype (all 20 screens) directly on your Android device." \
+            --latest

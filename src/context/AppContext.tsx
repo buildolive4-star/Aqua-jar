@@ -252,6 +252,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 2800);
   };
 
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      const targetScreen = (event.state as { screen?: ScreenId } | null)?.screen;
+      if (targetScreen && targetScreen !== 'splash') {
+        setCurrentScreen(targetScreen);
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      } else {
+        setScreenHistory((prev) => {
+          if (prev.length === 0) {
+            setCurrentScreen('home');
+            return [];
+          }
+          const next = [...prev];
+          const last = next.pop()!;
+          setCurrentScreen(last === 'splash' ? 'home' : last);
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+          return next;
+        });
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigate: AppContextValue['navigate'] = (screen, opts) => {
     if (opts?.categoryId !== undefined) setSelectedCategoryId(opts.categoryId);
     if (opts?.productId) setSelectedProductId(opts.productId);
@@ -261,6 +285,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (screen !== currentScreen) {
       setScreenHistory((prev) => [...prev.slice(-15), currentScreen]);
       setCurrentScreen(screen);
+      try {
+        if (screen !== 'splash') {
+          window.history.pushState({ screen }, '');
+        }
+      } catch {
+        // Ignore restricted iframe history API errors
+      }
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
     setIsScreenDrawerOpen(false);
